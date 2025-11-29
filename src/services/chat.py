@@ -3,7 +3,8 @@ from typing import List
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database.crud import (add_chat as add_chat_db, search_chat, send_message as send_message_db,
-                               search_chat_with_user, search_chat_with_id, get_user_chats, get_all_texts_in_chat)
+                               search_chat_with_user, search_chat_with_id, get_user_chats, get_all_texts_in_chat,
+                               get_last_message_in_chat, exist_message_in_chat)
 from src.exceptions.chat_exceptions import ChatExistException, ChatNotFoundException
 
 
@@ -29,16 +30,29 @@ class ChatService:
     @staticmethod
     async def get_all_user_chats(user_id: int, db: AsyncSession):
         chats = await get_user_chats(user_id=user_id, db=db)
-        chats = sorted(chats, key=lambda x: x.id, reverse=True)
-        if chats:
+        ch1 = []
+        for i in chats:
+            last_message = await get_last_message_in_chat(i.id, db=db)
+            msg_exist = await exist_message_in_chat(i.id, db=db)
+            if msg_exist:
+                if last_message:
+                    ch1.append({
+                        "id": i.id,
+                        "name": i.name,
+                        "users": i.users,
+                        "created_at": i.created_at.isoformat() if i.created_at else None,
+                        "last_message": last_message
+                    })
+        ch1 = sorted(ch1, key=lambda x: x['last_message'], reverse=True)
+        if ch1:
             return [
                 {
-                    "id": chat.id,
-                    "name": chat.name,
-                    "users": chat.users,
-                    "created_at": chat.created_at.isoformat() if chat.created_at else None
+                    "id": i['id'],
+                    "name": i['name'],
+                    "users": i['users'],
+                    "created_at": i['created_at']
                 }
-                for chat in chats
+                for i in ch1
             ]
         raise ChatNotFoundException
 

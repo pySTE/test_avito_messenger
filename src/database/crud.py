@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 
@@ -71,3 +71,17 @@ async def get_all_texts_in_chat(chat_id: int, db: AsyncSession):
         select(Message).where(Message.chat == chat_id)
     )
     return result.scalars().all()
+
+
+async def get_last_message_in_chat(chat: int, db: AsyncSession):
+    result = await db.execute(
+        select(func.max(Message.id)).where(Message.chat == chat)
+    )
+    return result.scalar()
+
+
+async def exist_message_in_chat(chat: int, db: AsyncSession):
+    result = await db.execute(
+        select(Message).where(Message.chat == chat)
+    )
+    return result.scalars().first()
